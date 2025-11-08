@@ -5,26 +5,32 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
-	"github.com/yourusername/aiChatFlow/adapter"
-	"github.com/yourusername/aiChatFlow/provider/openai"
-	"github.com/yourusername/aiChatFlow/stream"
-)
-
-const (
-	OpenaiApiKey = ""
+	"github.com/ONEMYX/aiChatFlow/adapter"
+	"github.com/ONEMYX/aiChatFlow/provider/openai"
+	"github.com/ONEMYX/aiChatFlow/stream"
 )
 
 func main() {
 	// 从环境变量读取 API Key
-	apiKey := OpenaiApiKey
+	apiKey := os.Getenv("OPENAI_API_KEY")
+	if apiKey == "" {
+		log.Fatal("❌ 请设置环境变量 OPENAI_API_KEY\n使用方法: export OPENAI_API_KEY=\"your-api-key\"")
+	}
+
+	// 读取自定义 BaseURL（可选）
+	baseURL := os.Getenv("OPENAI_BASE_URL")
+	if baseURL == "" {
+		baseURL = "https://api.openai.com/v1" // 默认 OpenAI 官方地址
+	}
 
 	// 初始化 OpenAI Provider
 	provider, err := openai.NewProvider(openai.Config{
 		APIKey:  apiKey,
 		Model:   "gpt-3.5-turbo",
-		BaseURL: "https://aihubmix.com/v1",
+		BaseURL: baseURL,
 	})
 	if err != nil {
 		log.Fatal("创建 OpenAI Provider 失败:", err)
@@ -51,6 +57,7 @@ func main() {
 	log.Println("测试页面: http://localhost:8080")
 	log.Println("API 端点: http://localhost:8080/v1/chat/completions")
 	log.Println("使用模型:", provider.Name())
+	log.Println("Base URL:", baseURL)
 	log.Println("========================================")
 
 	if err := http.ListenAndServe(":8080", nil); err != nil {
@@ -92,7 +99,6 @@ func handleChatStream(w http.ResponseWriter, r *http.Request, factory *adapter.P
 	log.Println("========================================")
 
 	startTime := time.Now()
-	var totalChars int
 
 	// 创建带超时的 context（60秒超时）
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
@@ -108,16 +114,11 @@ func handleChatStream(w http.ResponseWriter, r *http.Request, factory *adapter.P
 	})
 
 	if err != nil {
-		log.Printf("❌ 流式处理错误: %v", err)
+		log.Printf("❌ 流式处理错误: %v\n", err)
 	} else {
 		duration := time.Since(startTime)
 		log.Println("========================================")
-		log.Printf("✅ 流式对话完成")
-		log.Printf("总耗时: %v", duration)
-		log.Printf("总字符数: %d", totalChars)
-		if duration.Seconds() > 0 {
-			log.Printf("平均速度: %.1f 字/秒", float64(totalChars)/duration.Seconds())
-		}
+		log.Printf("✅ 流式对话完成，耗时: %v\n", duration)
 		log.Println("========================================")
 	}
 }

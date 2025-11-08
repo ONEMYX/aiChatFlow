@@ -1,4 +1,4 @@
-module github.com/yourusername/aiChatFlow
+module github.com/ONEMYX/aiChatFlow
 
 go 1.22
 

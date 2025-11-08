@@ -165,33 +165,26 @@ func (h *StreamHandler) Stream(ctx context.Context, generator func(ctx context.C
 	// 启动生成器
 	go func() {
 		err := generator(ctx, output)
-		fmt.Printf("[StreamHandler] Generator 完成，错误: %v\n", err)
 		errChan <- err
 		close(output)
-		fmt.Println("[StreamHandler] Output channel 已关闭")
 	}()
 
 	// 流式发送数据
 	id := fmt.Sprintf("stream-%d", time.Now().Unix())
-	fmt.Printf("[StreamHandler] 开始流式发送，ID: %s\n", id)
 
 	var generatorErr error
 
 	for {
 		select {
 		case <-ctx.Done():
-			fmt.Println("[StreamHandler] Context 已取消")
 			return ctx.Err()
 
 		case content, ok := <-output:
 			if !ok {
 				// channel 已关闭，检查是否有错误
-				fmt.Println("[StreamHandler] Output channel 关闭，检查错误状态...")
 				if generatorErr != nil {
-					fmt.Printf("[StreamHandler] 发送错误信号: %v\n", generatorErr)
 					return h.SendError(generatorErr)
 				}
-				fmt.Println("[StreamHandler] 发送完成信号")
 				return h.SendComplete(id)
 			}
 
@@ -201,10 +194,8 @@ func (h *StreamHandler) Stream(ctx context.Context, generator func(ctx context.C
 			}
 
 		case err := <-errChan:
-			fmt.Printf("[StreamHandler] 从 errChan 收到: %v\n", err)
 			generatorErr = err
 			// 不要在这里返回，等待 output channel 关闭
-			fmt.Println("[StreamHandler] Generator 已完成，等待 output channel 关闭...")
 		}
 	}
 }

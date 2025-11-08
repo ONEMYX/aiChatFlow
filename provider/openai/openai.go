@@ -4,11 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 
+	"github.com/ONEMYX/aiChatFlow/adapter"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
-	"github.com/yourusername/aiChatFlow/adapter"
 )
 
 // Provider OpenAI 提供商实现
@@ -83,21 +82,15 @@ func (p *Provider) ChatStream(ctx context.Context, req adapter.ChatRequest, outp
 		model = p.model
 	}
 
-	log.Println("[OpenAI] 开始创建流式请求，模型:", model)
-
 	// 创建流式请求
 	stream := p.client.Chat.Completions.NewStreaming(ctx, openai.ChatCompletionNewParams{
 		Model:    model,
 		Messages: messages,
 	})
 
-	log.Println("[OpenAI] 流式请求已创建，开始接收数据...")
-
-	chunkCount := 0
 	// 读取流式响应
 	for stream.Next() {
 		chunk := stream.Current()
-		chunkCount++
 
 		// 检查是否需要结束流
 		if len(chunk.Choices) > 0 {
@@ -107,7 +100,6 @@ func (p *Provider) ChatStream(ctx context.Context, req adapter.ChatRequest, outp
 			if choice.Delta.Content != "" {
 				select {
 				case <-ctx.Done():
-					log.Println("[OpenAI] Context 取消，停止发送")
 					return ctx.Err()
 				case output <- choice.Delta.Content:
 					// 成功发送
@@ -117,7 +109,6 @@ func (p *Provider) ChatStream(ctx context.Context, req adapter.ChatRequest, outp
 			// 检查是否流已完成
 			// finish_reason 不为空表示这是最后一个 chunk
 			if choice.FinishReason != "" {
-				log.Printf("[OpenAI] 检测到流结束信号: %s，共接收 %d 个 chunk\n", choice.FinishReason, chunkCount)
 				// 流正常结束
 				return nil
 			}
@@ -126,11 +117,9 @@ func (p *Provider) ChatStream(ctx context.Context, req adapter.ChatRequest, outp
 
 	// 检查流式传输是否出错
 	if err := stream.Err(); err != nil {
-		log.Printf("[OpenAI] 流式传输错误: %v\n", err)
 		return fmt.Errorf("stream error: %w", err)
 	}
 
-	log.Printf("[OpenAI] 流正常结束（stream.Next() 返回 false），共接收 %d 个 chunk\n", chunkCount)
 	// 流正常结束
 	return nil
 }

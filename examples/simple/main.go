@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/yourusername/aiChatFlow/adapter"
-	"github.com/yourusername/aiChatFlow/stream"
+	"github.com/ONEMYX/aiChatFlow/adapter"
+	"github.com/ONEMYX/aiChatFlow/stream"
 )
 
 // MockAIProvider 模拟的 AI 提供商，用于演示流式输出
